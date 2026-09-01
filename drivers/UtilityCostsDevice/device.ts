@@ -28,6 +28,9 @@ module.exports = class UtilityCostsDevice extends BaseDevice {
             if (!this.hasCapability('meter_energy')) {
                 await this.addCapability('meter_energy');
             }
+            if (!this.hasCapability('meter_export_price_incl')) {
+                await this.addCapability('meter_export_price_incl');
+            }
             const migVersion = this.getStoreValue('version');
             if (!!migVersion && migVersion < 2) {
                 const consumptionMinute = this.getStoreValue('consumptionMinute');
@@ -108,6 +111,9 @@ module.exports = class UtilityCostsDevice extends BaseDevice {
                 // Copy prices
                 await this.setCapabilityValue('meter_price_excl', globalDeviceHandler.device.getCapabilityValue('meter_price_excl'));
                 await this.setCapabilityValue('meter_price_incl', globalDeviceHandler.device.getCapabilityValue('meter_price_incl'));
+                if (this.hasCapability('meter_export_price_incl') && globalDeviceHandler.device.hasCapability('meter_export_price_incl')) {
+                    await this.setCapabilityValue('meter_export_price_incl', globalDeviceHandler.device.getCapabilityValue('meter_export_price_incl'));
+                }
 
                 const localTime = moment();
                 await this._dh.gridPriceCalculation(localTime);

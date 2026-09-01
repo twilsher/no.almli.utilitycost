@@ -770,6 +770,40 @@
         ]
       },
       {
+        "id": "update_export_price",
+        "title": {
+          "en": "Update export price",
+          "no": "Oppdatér salgspris"
+        },
+        "titleFormatted": {
+          "en": "Update export price with [[price]]",
+          "no": "Oppdatér salgspris med [[price]]"
+        },
+        "hint": {
+          "en": "Update the price for energy exported to the grid (e.g. from solar). When set, exported energy (negative consumption) is valued at this price instead of the import price.",
+          "no": "Oppdatér salgspris for energi eksportert til nettet (f.eks. fra solceller). Når satt, prises eksportert energi (negativt forbruk) etter denne, ikke etter strømpris."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "device",
+            "filter": "driver_id=UtilityCosts"
+          },
+          {
+            "name": "price",
+            "type": "number",
+            "title": {
+              "en": "Export price (kr/kWh)",
+              "no": "Salgspris (kr/kWh)"
+            },
+            "placeholder": {
+              "en": "kr/kWh",
+              "no": "kr/kWh"
+            }
+          }
+        ]
+      },
+      {
         "id": "update_price",
         "title": {
           "en": "Update price",
@@ -875,6 +909,7 @@
         "meter_sum_month",
         "meter_price_excl",
         "meter_price_incl",
+        "meter_export_price_incl",
         "meter_gridprice_incl",
         "meter_cost_today",
         "meter_grid_today",
@@ -1694,6 +1729,9 @@
             "en": "Maximum consumption for an hour this month.",
             "no": "Maksimum forbruk for en time i gjeldende måned."
           }
+        },
+        "meter_export_price_incl": {
+          "decimals": 5
         }
       },
       "pair": [
@@ -1719,6 +1757,7 @@
         "meter_sum_month",
         "meter_price_excl",
         "meter_price_incl",
+        "meter_export_price_incl",
         "meter_gridprice_incl",
         "meter_cost_today",
         "meter_grid_today",
@@ -2118,6 +2157,27 @@
       "setable": false,
       "insights": false,
       "uiComponent": null
+    },
+    "meter_export_price_incl": {
+      "type": "number",
+      "title": {
+        "en": "Export price",
+        "no": "Salgspris"
+      },
+      "desc": {
+        "en": "Price current hour for energy exported to the grid. Set via the 'Update export price' flow action.",
+        "no": "Salgspris inneværende time for energi eksportert til nettet. Settes via flytkortet 'Oppdatér salgspris'."
+      },
+      "decimals": 5,
+      "units": {
+        "en": "NOK/kWh",
+        "no": "kr/kWh"
+      },
+      "getable": true,
+      "setable": false,
+      "greyout": true,
+      "insights": true,
+      "icon": "/assets/pricetag.svg"
     },
     "meter_financial_support": {
       "type": "number",

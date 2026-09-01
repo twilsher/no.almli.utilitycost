@@ -2,6 +2,9 @@
 
 All notable changes to this project are documented here. Entries were migrated from the historical release notes in `README.md`. Dates were not recorded in the original source.
 
+## Unreleased
+- Add direction-aware pricing for users who export energy to the grid (e.g. solar): new `meter_export_price_incl` capability and `update_export_price` flow action. When an export price is set, exported energy is valued at that price instead of the import price, while import is unchanged. Grid energy charge and capacity tier tracking are import-only (export does not pay nettleie or move you up a tier). Backward compatible — devices that never set an export price retain previous behaviour.
+
 ## 1.13.0
 - Data-driven grid tariffs: `gridEnergyDayStart`/`gridEnergyDayEnd` (day period, default 06–22), low price on Norwegian public holidays (`gridEnergyLowHoliday`) and capacity steps 25–50, 50–75, 75–100 and >100 kW. Supports BKK's 2027 tariff (day 08–20, low price weekends and holidays).
 - New grid prices apply at local midnight on their `validFrom` date.

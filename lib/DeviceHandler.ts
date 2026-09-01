@@ -279,6 +279,17 @@ export class DeviceHandler {
         }
     }
 
+    async updateExportPrice(price: number) {
+        try {
+            if (this.device.hasCapability('meter_export_price_incl')) {
+                await this.device.setCapabilityValue('meter_export_price_incl', price);
+            }
+            this.device.logger.verbose(`Export price updated: => ${price}`);
+        } catch (err) {
+            this.device.logger.error('Export price from flow update failed:', err);
+        }
+    }
+
     async startOfValues(aDate: any): Promise<StartValues> {
         const now = moment(aDate);
         const thisUpdate = now.valueOf();
@@ -389,25 +400,41 @@ export class DeviceHandler {
         }
         try {
             const price_excl = this.device.getCapabilityValue(`meter_price_excl`) || 0;
+            const price = this.device.getCapabilityValue(`meter_price_incl`) || 0;
+
+            // Direction-aware pricing for users who export energy to the grid (e.g. solar).
+            //
+            // Import (positive consumption) is priced at meter_price_incl. Export (negative
+            // consumption) is priced at meter_export_price_incl when configured; if not set,
+            // it falls back to meter_price_incl, preserving pre-change behaviour for users
+            // who never set an export price.
+            const exportPriceCap = this.device.hasCapability('meter_export_price_incl')
+                ? this.device.getCapabilityValue(`meter_export_price_incl`)
+                : null;
+            const exportPrice = (exportPriceCap !== undefined && exportPriceCap !== null) ? exportPriceCap : price;
+            // Same fallback logic for the excl-tax variant. We don't expose a separate
+            // export_price_excl capability; assume the same VAT treatment as the import side.
+            const exportPriceExcl = (exportPriceCap !== undefined && exportPriceCap !== null) ? this.roundPrice(exportPriceCap / 1.25) : price_excl;
+
+            const directionalPrice = consumption >= 0 ? price : exportPrice;
+            const directionalPriceExcl = consumption >= 0 ? price_excl : exportPriceExcl;
 
             const costTodayExcl = newDay ?
-                consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * price_excl
-                : consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * price_excl;
+                consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * directionalPriceExcl
+                : consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * directionalPriceExcl;
 
             const sumCostTodayExcl = this.device.getCapabilityValue(`meter_cost_today_excl`) || 0;
             const newCostTodayExcl = newDay ? costTodayExcl : costTodayExcl + sumCostTodayExcl;
             await this.device.setCapabilityValue(`meter_cost_today_excl`, newCostTodayExcl);
 
-            const price = this.device.getCapabilityValue(`meter_price_incl`) || 0;
-
             const utilityFixedAmount = newDay ? this.getUtilityFixedAmountPerDay(startValues) : 0;
 
             const costToday = newDay ?
-                consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * price + utilityFixedAmount
-                : consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * price;
+                consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * directionalPrice + utilityFixedAmount
+                : consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * directionalPrice;
 
             const costYesterday = newDay ?
-                consumption * (startOfDay - lastUpdate) / (1000 * 3600000) * price
+                consumption * (startOfDay - lastUpdate) / (1000 * 3600000) * directionalPrice
                 : undefined;
 
             const sumCostToday = this.device.getCapabilityValue(`meter_cost_today`) || 0;
@@ -427,11 +454,13 @@ export class DeviceHandler {
             }
 
             if (this.device.hasCapability('meter_financial_support')) {
+              // Financial support (strømstøtte) only applies to import. Multiply by max(consumption, 0).
+              const supportedConsumption = Math.max(consumption, 0);
               const priceSupport = Math.max(0.9 * (price_excl - 0.75), 0);
 
               const financialSupportToday = newDay ?
-                consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * priceSupport
-                : consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * priceSupport;
+                supportedConsumption * (thisUpdate - startOfDay) / (1000 * 3600000) * priceSupport
+                : supportedConsumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * priceSupport;
 
               const sumFinancialSupport = this.device.getCapabilityValue(`meter_financial_support`) || 0;
               const newFinancialSupport = newMonth ? financialSupportToday : financialSupportToday + sumFinancialSupport;
@@ -469,12 +498,16 @@ export class DeviceHandler {
         try {
             const price = this.device.getCapabilityValue(`meter_gridprice_incl`) || 0;
 
+            // Nettleie energy charge applies only to imported energy. Exports do not earn
+            // back the grid energy fee.
+            const importConsumption = Math.max(consumption, 0);
+
             const costToday = newDay ?
-                (consumption * (thisUpdate - startOfDay) / (1000 * 3600000) * price)
-                : (consumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * price);
+                (importConsumption * (thisUpdate - startOfDay) / (1000 * 3600000) * price)
+                : (importConsumption * (thisUpdate - lastUpdate) / (1000 * 3600000) * price);
 
             const costYesterday = newDay ?
-                consumption * (startOfDay - lastUpdate) / (1000 * 3600000) * price
+                importConsumption * (startOfDay - lastUpdate) / (1000 * 3600000) * price
                 : undefined;
 
             const sumCostToday = this.device.getCapabilityValue(`meter_grid_today`) || 0;
@@ -519,17 +552,23 @@ export class DeviceHandler {
         const sumConsumptionMaxHour = this.device.getCapabilityValue(`meter_consumption_maxmonth`) || 0;
         let newConsumptionMaxMonthWh = undefined;
 
+        // Grid capacity tier and the highest-hours list track import only — net export
+        // hours don't move you up a capacity tier. We keep meter_consumption_hour as net
+        // (what the user actually drew/produced this hour), but clamp at zero for tier
+        // calculations.
+        const newConsumptionWhForTier = Math.max(newConsumptionWh, 0);
+
         if (this.options.addCapabilityCosts) {
             if (newMonth) {
                 this.storeValues.highest_10_hours = [];
-                newConsumptionMaxMonthWh = consumptionWh;
+                newConsumptionMaxMonthWh = Math.max(consumptionWh, 0);
             } else {
                 let aDay = 0;
 
                 this.storeValues.highest_10_hours = (this.storeValues.highest_10_hours ? this.storeValues.highest_10_hours : [])
                     .concat({
                         startOfDay,
-                        consumption: newConsumptionWh,
+                        consumption: newConsumptionWhForTier,
                     })
                     .sort((a, b) => a.startOfDay === b.startOfDay ? b.consumption - a.consumption : a.startOfDay - b.startOfDay)
                     .filter(a => {
@@ -558,7 +597,7 @@ export class DeviceHandler {
                 }
             }
         } else {
-            newConsumptionMaxMonthWh = newMonth ? consumptionWh : (newConsumptionWh > sumConsumptionMaxHour ? newConsumptionWh : undefined);
+            newConsumptionMaxMonthWh = newMonth ? Math.max(consumptionWh, 0) : (newConsumptionWhForTier > sumConsumptionMaxHour ? newConsumptionWhForTier : undefined);
         }
 
         this.device.logger.debug(`calculateConsumptionHour:`, { newConsumptionWh, sumConsumptionMaxHour, newConsumptionMaxMonthWh });
@@ -603,7 +642,18 @@ export class DeviceHandler {
             const utilityPrice = this.device.getCapabilityValue(`meter_price_incl`) || 0;
             const gridPrice = this.device.getCapabilityValue(`meter_gridprice_incl`) || 0;
 
-            const sumCurrent = consumption / (1000) * (utilityPrice + gridPrice);
+            // Direction-aware sum_current: when exporting (negative consumption), use
+            // export price (no grid fee on export) so meter_sum_current shows revenue.
+            // Falls back to import price if no export price configured (preserves
+            // pre-change behaviour for users who don't export to the grid).
+            const exportPriceCap = this.device.hasCapability('meter_export_price_incl')
+                ? this.device.getCapabilityValue(`meter_export_price_incl`)
+                : null;
+            const exportPrice = (exportPriceCap !== undefined && exportPriceCap !== null) ? exportPriceCap : utilityPrice;
+
+            const sumCurrent = consumption >= 0
+                ? consumption / 1000 * (utilityPrice + gridPrice)
+                : consumption / 1000 * exportPrice;
             await this.device.setCapabilityValue(`meter_sum_current`, sumCurrent);
 
             await this.device.setCapabilityValue(`meter_sum_day`, (this.device.getCapabilityValue(`meter_cost_today`) || 0) + (this.device.getCapabilityValue(`meter_grid_today`) || 0));

@@ -1,0 +1,21 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Export price",
+    "no": "Salgspris"
+  },
+  "desc": {
+    "en": "Price current hour for energy exported to the grid. Set via the 'Update export price' flow action.",
+    "no": "Salgspris inneværende time for energi eksportert til nettet. Settes via flytkortet 'Oppdatér salgspris'."
+  },
+  "decimals": 5,
+  "units": {
+    "en": "NOK/kWh",
+    "no": "kr/kWh"
+  },
+  "getable": true,
+  "setable": false,
+  "greyout": true,
+  "insights": true,
+  "icon": "/assets/pricetag.svg"
+}
