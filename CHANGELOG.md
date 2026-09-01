@@ -2,6 +2,9 @@
 
 All notable changes to this project are documented here. Entries were migrated from the historical release notes in `README.md`. Dates were not recorded in the original source.
 
+## Unreleased
+- Add direction-aware pricing for users who export energy to the grid (e.g. solar): new `meter_export_price_incl` capability and `update_export_price` flow action. When an export price is set, exported energy is valued at that price instead of the import price, while import is unchanged. Grid energy charge and capacity tier tracking are import-only (export does not pay nettleie or move you up a tier). Backward compatible — devices that never set an export price retain previous behaviour.
+
 ## 1.12.0
 - Adopt `@balmli/homey-utility-prices` 2.x quarter-hour slots: fetch Nord Pool prices every 15 minutes and persist slot metadata.
 - Weight daily average spot price calculations by slot duration so mixed datasets (hourly vs quarter-hour) remain accurate.

@@ -137,6 +137,9 @@ module.exports = class UtilityCostsDevice extends BaseDevice {
             if (!this.hasCapability('meter_energy')) {
                 await this.addCapability('meter_energy');
             }
+            if (!this.hasCapability('meter_export_price_incl')) {
+                await this.addCapability('meter_export_price_incl');
+            }
             const migVersion = this.getStoreValue('version');
             if (!!migVersion && migVersion < 2) {
                 const consumptionMinute = this.getStoreValue('consumptionMinute');
@@ -330,6 +333,11 @@ module.exports = class UtilityCostsDevice extends BaseDevice {
     async onUpdatePrice(price: number) {
         this.logger.debug(`New price: ${price}`);
         await this._dh.updatePrice(price);
+    }
+
+    async onUpdateExportPrice(price: number) {
+        this.logger.debug(`New export price: ${price}`);
+        await this._dh.updateExportPrice(price);
     }
 
     async onUpdateConsumption(consumption: number) {

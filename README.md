@@ -8,6 +8,7 @@ Homey app for calculating electricity and grid costs in Norway. The app tracks c
 - Handles 15-minute Nord Pool slots, exposing slot metadata (`startsAt`, `endsAt`, `durationMinutes`) to downstream consumers.
 - Calculates derived metrics such as total cost, grid capacity levels, and financial support.
 - Ships with grid company tariff data and utilities in `data/` and `lib/`.
+- Supports direction-aware pricing for users who export energy back to the grid (e.g. with solar): when an export price is configured (via the *Update export price* flow action), exported energy is valued at that price instead of the import price. Useful under Norgespris, where import is capped (e.g. 0.50 NOK/kWh) but export earnings remain at spot price.
 
 ## Prerequisites
 - Node.js 18.20.8 (matches the current Homey CLI baseline).
